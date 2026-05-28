@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>住宅打ち合わせ 顧客分析レポート</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif; font-size: 14px; color: #333; background: #f0f2f5; }
+
+  .page-header { background: #1e2d3d; color: white; padding: 22px 36px; }
+  .page-header h1 { font-size: 20px; font-weight: 700; letter-spacing: .3px; }
+  .page-header p { font-size: 12px; color: #8fa9bf; margin-top: 5px; }
+
+  .main { max-width: 1160px; margin: 0 auto; padding: 28px 24px 60px; }
+
+  .section-divider { margin: 36px 0 14px; padding: 10px 0 10px 16px; border-left: 5px solid #4a9edd; font-size: 15px; font-weight: 700; color: #1e2d3d; }
+  .section-divider:first-of-type { margin-top: 4px; }
+
+  .session-summary { background: #f6f8fb; border-radius: 8px; border: 1px solid #dce4ef; padding: 16px 18px; margin: 16px 0 20px; }
+  .session-summary-title { font-size: 10.5px; font-weight: 700; color: #4a9edd; text-transform: uppercase; letter-spacing: .7px; margin-bottom: 12px; }
+  .session-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .session-summary-item { background: #fff; border-radius: 6px; padding: 11px 13px; border: 1px solid #e8ecf1; }
+  .session-summary-item h4 { font-size: 10px; font-weight: 700; color: #6b7a8d; margin-bottom: 6px; letter-spacing: .3px; }
+  .session-summary-item p { font-size: 11.5px; line-height: 1.7; color: #444; }
+
+  /* Summary Card */
+  .summary-card { background: #fff; border-radius: 10px; border-left: 5px solid #4a9edd; padding: 22px 28px; margin-bottom: 28px; box-shadow: 0 2px 8px rgba(0,0,0,.07); }
+  .summary-card-title { font-size: 14px; font-weight: 700; color: #1e2d3d; margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+  .summary-card-title::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #4a9edd; flex-shrink: 0; }
+  .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+  .summary-item { background: #f6f8fb; border-radius: 7px; padding: 15px 17px; border: 1px solid #e8ecf1; }
+  .summary-item h3 { font-size: 11px; font-weight: 700; color: #6b7a8d; text-transform: uppercase; letter-spacing: .6px; margin-bottom: 8px; }
+  .summary-item p { font-size: 12.5px; line-height: 1.7; color: #444; }
+
+  /* Session Accordion */
+  .session-wrap { margin-bottom: 10px; border-radius: 9px; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  .session-header { background: #fff; padding: 15px 22px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: background .15s; user-select: none; }
+  .session-header:hover { background: #f8fafc; }
+  .session-header.open { border-bottom: 1px solid #edf0f4; }
+  .session-num { font-size: 11px; font-weight: 700; color: #fff; background: #4a9edd; border-radius: 4px; padding: 2px 8px; margin-right: 10px; flex-shrink: 0; }
+  .session-title-text { font-size: 14px; font-weight: 700; color: #1e2d3d; }
+  .session-subtitle-text { font-size: 11.5px; color: #7f8c9a; margin-top: 3px; }
+  .session-meta { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .session-arrow { font-size: 11px; color: #aab5c0; transition: transform .2s; }
+  .session-header.open .session-arrow { transform: rotate(180deg); }
+
+  .session-body { background: #fff; padding: 0 22px 22px; display: none; }
+  .session-body.open { display: block; }
+
+  /* Note badge */
+  .note-badge { display: inline-block; background: #fff3cd; border: 1px solid #ffc107; color: #856404; font-size: 11px; padding: 3px 10px; border-radius: 4px; margin: 16px 0 8px; }
+
+  /* Category */
+  .category { margin-top: 20px; }
+  .category-label { font-size: 12px; font-weight: 700; color: #4a9edd; margin-bottom: 10px; padding-bottom: 7px; border-bottom: 2px solid #e8f0f8; display: flex; align-items: center; gap: 6px; }
+  .cat-icon { font-size: 13px; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th { background: #f2f5f8; font-size: 11px; font-weight: 700; color: #5a6a7a; padding: 8px 13px; text-align: left; letter-spacing: .2px; }
+  tbody td { padding: 9px 13px; border-bottom: 1px solid #f0f3f6; vertical-align: top; line-height: 1.55; color: #3a3a3a; }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover td { background: #fafbfc; }
+  td.col-place { width: 25%; color: #2c3e50; font-weight: 500; }
+  td.col-status { width: 13%; text-align: center; }
+
+  /* Status badges */
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 700; white-space: nowrap; line-height: 1.4; }
+  .badge-decided  { background: #e6f7ee; color: #1d8348; border: 1px solid #a9dfbf; }
+  .badge-consider { background: #fef9e7; color: #b7770d; border: 1px solid #f9e79f; }
+  .badge-confirm  { background: #fdf0ef; color: #c0392b; border: 1px solid #f5b7b1; }
+  .badge-hope     { background: #eaf4fb; color: #1a6fa8; border: 1px solid #aed6f1; }
+
+  /* Legend */
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 20px; }
+  .legend-item { display: flex; align-items: center; gap: 5px; font-size: 11.5px; color: #5a6a7a; }
+
+  /* Print */
+  @media print {
+    body { background: #fff; }
+    .customer-tabs { display: none; }
+    .customer-section { display: block !important; page-break-before: always; }
+    .session-body { display: block !important; }
+    .session-wrap { box-shadow: none; border: 1px solid #ddd; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page-header">
+  <h1>住宅打ち合わせ 顧客分析レポート</h1>
+  <p>色味・カラー / 外装・外観 / 内装・インテリア &mdash; 打ち合わせ記録から抽出した好み・傾向データ</p>
+</div>
+
+<div class="main">
+
+<!-- ===== LEGEND ===== -->
+<div class="legend">
+  <div class="legend-item"><span class="badge badge-decided">✅ 決定</span> 確定済み</div>
+  <div class="legend-item"><span class="badge badge-consider">🔄 検討中</span> 継続検討</div>
+  <div class="legend-item"><span class="badge badge-confirm">❓ 要確認</span> 未着・要確認</div>
+  <div class="legend-item"><span class="badge badge-hope">希望</span> 初回ヒアリング要望</div>
+</div>
+
+<div class="section-divider">打ち合わせ記録（名前なし）</div>
+
+  <!-- 1個目 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">1個目</span>
+        <div>
+          <div class="session-title-text">詳細打ち合わせ（外装・内装素材確認）</div>
+          <div class="session-subtitle-text">外壁・床・クロス・水回り・収納の詳細確認</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>外壁・屋根・サッシ・IH・食洗機まで一貫してブラック系で統一。ウォールナット床との組み合わせでリッチな印象を形成。クロスは珪藻土調の落ち着いた質感を選択し、TVと天井アクセントでメリハリをつける。ツヤのある仕上げを一貫して拒否するマット志向が全選択に反映されている。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>アーチ垂れ壁を複数箇所採用し直線的な空間に柔らかさを加える。生活感を隠すロールスクリーンと見せる素材の使い分けを意識。ランドリーカウンター70cm拡大・ブラックパイプ2本など実用性と美観の両立を追求。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>ブラック金物・サッシの統一感 / マット仕上げへのこだわり（ツヤ感の明確な拒否） / アーチ開口による柔らかさの演出 / ランドリーカウンター70cmの実用性 / 生活感を隠すロールスクリーン活用</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>マットブラック外壁×ウォールナット床×珪藻土調クロスの組み合わせ展示が直接刺さる。アーチ垂れ壁の施工例を複数設置。ブラックパイプ×70cmカウンターのランドリー実物展示も有効。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁</td><td>マットブラック。ツヤあり（テカテカ）を明確に拒否</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">屋根</td><td>ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">床材（居室）</td><td>ウォールナット（奈良）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">水回り床タイル</td><td>#71（グレー系）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">畳</td><td>繁盛畳 白茶×若草</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">クロス（ベース）</td><td>#341（珪藻土調）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">クロス（TVアクセント）</td><td>FE766</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">クロス（天井折り下げアクセント）</td><td>RE5559</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">階段</td><td>蹴込み・ストリンガー：白、手摺：黒</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">カップボード</td><td>グレー</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">IH</td><td>ブラック（標準）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">食洗機</td><td>ディープブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">サッシ（外部）</td><td>ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">インテリアサッシ</td><td>M14 クリエモカ</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁仕上げ</td><td>マットブラック（ツヤなし）。「テカテカが嫌い」と明言</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">屋根</td><td>ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">軒天</td><td>木目なし・単色（外観の統一感を優先）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ガレージ</td><td>電動シャッター</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">カーポート床</td><td>タイル：グレー/ベージュ系</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">自転車収納</td><td>壁面掛け（壁補強あり）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">玄関</td><td>アーチ垂れ壁（複数箇所）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">シューズクローク</td><td>可動棚＋ハンガーパイプ</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">パントリー</td><td>オープンフェイス＋ロールスクリーン</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">キッチン〜カップボード間</td><td>1000mmに変更</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">TV</td><td>壁掛け</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ランドリー パイプハンガー</td><td>ブラック 2本（各1550mm）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ランドリー カウンター奥行き</td><td>70cmに拡大</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">洗面台</td><td>洗面化粧台タイプ（幅1200mm）。椅子スペース検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">浴室</td><td>木目アクセント（クリーライス）・引き戸（白）・浴室暖房乾燥なし</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">子供部屋収納</td><td>オープン収納＋ロールスクリーン</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">書斎</td><td>L字カウンター＋天井高本棚</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ウォークイン入口</td><td>アーチ</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">和室</td><td>畳コーナー（フローリング＋畳敷き）に変更</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2個目 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">2個目</span>
+        <div>
+          <div class="session-title-text">工事スケジュール＋電気打ち合わせ</div>
+          <div class="session-subtitle-text">外壁ツートン確定・照明計画・コンセント位置確認</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>外壁をライトグレー（下）＋ダークブラウンMG（上）のツートンに確定。雨樋も屋根部はブラック・縦樋はパールグレーと使い分けるなど細やかな配色意識。玄関ドアはクリエベー色にブラックハンドルを合わせ落ち着いた中に差し色を効かせる。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>電気計画を中心とした打ち合わせ。LDKに調光ダウンライト（電球色）を選び生活シーンに合わせた光の使い分けを重視。フロアコンセントやリモコンニッチなど「利便性を見えない形で確保する」設計思想が一貫している。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>ツートン外壁による複雑な外観表情 / 電球色ダウンライトによる温かみある照明 / フロアコンセント・リモコンニッチ等の実用電気設備 / 見た目を損なわない形での生活インフラ確保</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>ライトグレー×ダークブラウンのツートン外観モデルが参考展示として有効。調光ダウンライト×間接照明の体験展示でLDKの雰囲気訴求。リモコンニッチの設置実例も関心を引きやすい。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁（下部）</td><td>シマフラット ラントライトグレー</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">外壁（上部）</td><td>ダークブラウン MG（ツートン）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">サッシ（外部）</td><td>ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">雨樋（屋根部分）</td><td>ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">雨樋（縦樋）</td><td>パールグレー</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">玄関ドア</td><td>クリエベー色・ハンドル：ブラック</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁ツートン</td><td>ラントライトグレー（下）＋ダークブラウンMG（上）確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">雨樋</td><td>屋根部：ブラック／縦樋：パールグレーで使い分け</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">玄関ドア</td><td>クリエベー色・ブラックハンドル</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア（照明・電気計画）</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">玄関照明</td><td>センサーダウンライト</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ホール</td><td>両切りスイッチ（2箇所）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">シューズクローク照明</td><td>ダウンライト</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">トイレ照明</td><td>壁付ブラケット</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">畳コーナー照明</td><td>引掛シーリング（施主支給ペンダント）＋棚下間接照明</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">LDK照明</td><td>調光ダウンライト（電球色）＋ダイニングペンダント（レールorひっかけ検討中）</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ランドリー照明</td><td>昼白色ダウンライト</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">子供部屋照明</td><td>シーリングライト</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">書斎照明</td><td>調光ダウンライト</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">EVコンセント用配管</td><td>検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">バルコニー</td><td>コンセント追加</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">洗面台横</td><td>エスプレートスタイルのコンセント</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ダイニング床下</td><td>フロアコンセント追加</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">リモコンニッチ</td><td>LDK入口壁面に設置確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">LAN</td><td>カテゴリ6規格</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3個目 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">3個目</span>
+        <div>
+          <div class="session-title-text">間取り確認（構造・窓計画）</div>
+          <div class="session-subtitle-text">梁・柱の位置、窓種類・防犯、天井高、外観ラインの検討</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>外壁色は夫婦間で方向性に差異（妻：ベージュ系、夫：白）があり次回要調整。屋根色は太陽光パネルとの馴染みを考慮してシルバー・ペールゴールド系を検討するなど機能との整合性を意識。窓ガラスは機能軸で型/透明を使い分ける方向で概合意。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>外観の水平ラインへの強いこだわりが顕在化（「屋根の段差が揃っていないとかっこよくない」）。天井高2700mmを目指す折り上げ計画、軒の出900mmという数値へのこだわりなど、外観と空間の質に対する明確な基準を持つ。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>外観ラインの統一感（屋根段差への強い拒否感） / 夫婦間の外壁色合意（次回要確認） / LDK天井高2700mmの折り上げ実現 / 防犯対策の費用対効果確認</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>屋根ラインが統一された外観モデルの展示が響きやすい。折り上げ天井2700mm程度の体感ゾーンで高さの魅力を訴求。型ガラスと透明ガラスの使い分け実例展示も参考になる。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁色</td><td>妻：ベージュ系希望。夫：「白がいいです」と発言。夫婦間で方向性に差あり</td><td class="col-status"><span class="badge badge-confirm">❓ 要確認</span></td></tr>
+            <tr><td class="col-place">屋根色</td><td>現状ブラック。太陽光パネルとの馴染みを考慮しシルバー系・ペールゴールド系を検討</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">窓ガラス種類</td><td>吐き出し・大開口は透明、高位置窓・プライバシー配慮箇所は型ガラスで概合意。次回サンプル確認予定</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">軒の出（南）</td><td>900mm</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">軒の出（東）</td><td>300mm</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">屋根ライン</td><td>段違いにしてラインを揃えたい希望あり。費用がかかるため継続検討</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">カーポート柱</td><td>サイディング巻きではなくステンレスポール希望。施工法・費用確認中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">自転車置き場</td><td>軒下2台計画。軒を延ばして収まるか確認中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">トイレ扉</td><td>向き変更（動線改善）。隣接収納の形状を調整</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">窓種類</td><td>縦滑り出しvs横滑り出し比較。換気効率は縦が優位、雨の侵入リスクは縦の弱点</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">防犯対策</td><td>シャッターvs防犯ガラスの費用比較を次回提示予定</td><td class="col-status"><span class="badge badge-confirm">❓ 要確認</span></td></tr>
+            <tr><td class="col-place">LDK吐き出し窓</td><td>幅2560mm×高さ2200mm・透明。構造の都合で窓位置変更の可能性あり</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">LDK天井高</td><td>梁の配置次第で最大2700mm程度の折り上げが可能。窓位置変更と連動検討</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">洗面台横ニッチ</td><td>奥行き10〜15cm・カウンター部20cm程度。費用次第で判断</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">各部屋エアコン位置</td><td>外壁側・ベッド頭に当たらない位置を優先して部屋別に検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4個目 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">4個目</span>
+        <div>
+          <div class="session-title-text">詳細設計（窓・ヌック・収納確認）</div>
+          <div class="session-subtitle-text">ガラス種類確定・ヌック小上がり・ウォークイン・エアコン位置確定</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>窓ガラスの型/透明使い分けが確定。「採光・開放性が欲しい場所は透明、プライバシーが必要な場所は型」という機能ベースの判断軸が完成。エアコン室外機を建物正面に出さない選択にも外観美への強い意識が表れている。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「おこもり感」のある空間づくりへの強いこだわりが顕在化。ヌック小上がり40cm×アール開口の組み合わせで「こもれる場所」を具現化。合理的な収納設計（ウォークイン全面ハンガー）と美観（室外機を正面に出さない）を両立させる判断が随所に見られる。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>おこもり感・籠れる空間への強い希求（ヌック40cm×アール開口） / 機能ベースでの窓ガラス種類選定 / エアコン室外機の正面排除（外観美） / 収納の機能最適化（全面ハンガーパイプ）</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>アール開口付きヌックのおこもりスペース展示が刺さりやすい。隠蔽配管によるすっきりとした外観実例も訴求になる。機能別ガラス種類の使い分けを体感できる窓展示があれば有効。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">窓ガラス（LDK横滑り・寝室・ランドリー・書斎・各追加窓）</td><td>型ガラスに確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">窓ガラス（LDK吐き出し・子供部屋大開口・階段フィックス）</td><td>透明に確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">2Fウォークイン追加縦滑り出し窓</td><td>型ガラス</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">エアコン室外機</td><td>建物正面（顔の面）に出さない方針。隠蔽配管で側面・裏面に逃がす</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">洗面台配置</td><td>壁あり・手前配置に戻すことを再確認</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ヌック開口部</td><td>構造上の理由で壁を45cm延長（開口1365mmに縮小）。通行・使用感に支障なしと確認</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">LDKエアコン位置</td><td>隠蔽配管で側面内部壁に設置確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">建具変更</td><td>ヌック横引き込み扉：インセット→アウトセットに変更。引き込み方向は寝室側</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">角棚奥行き</td><td>30cm→45cmに拡大変更</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ヌック小上がり</td><td>高さ40cm・引き出し2列（幅約50cm×2）・奥まった配置（おこもり感重視）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ヌック開口形状</td><td>アール（曲線）への変更を前向き検討中。「可愛いかも」と肯定的反応</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ヌック内部仕上げ</td><td>床材（畳不採用）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">2F洋室収納</td><td>ロールスクリーンなし（子供部屋のため）。下地のみ設置</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ウォークイン収納形式</td><td>枕棚＋ハンガーパイプ全面タイプ（布団収納なし）に決定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">シューズクローク・各ウォークイン窓</td><td>縦滑り出し窓追加（幅36cm×高さ50cm）・型ガラス</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+<div class="section-divider">大塚さん夫妻</div>
+
+  <!-- 第5回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第5回</span>
+        <div>
+          <div class="session-title-text">詳細打ち合わせ</div>
+          <div class="session-subtitle-text">サッシ色・照明スタイル・収納細部・設備確認</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>白外壁面サッシをオートムブラウンに決定し、白×ブラウン×黒の3色外観構成が完成。ワークカウンターはブラックチェリー床材との統一感を意識した木系カラーを選択。アクセントクロスは「やめる」方向に傾くなど色数を増やさず洗練させる姿勢が一貫している。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「ルンバが入るために棚を10cm上げる」「布団を考慮した中段位置」など、実際の生活シーンをリアルに想像した寸法設計が印象的。タレ壁を「すっきり感」という言葉で選ぶなどシンプルさへの意識が一貫している。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>白×ブラウン×黒の3色外観の調和 / ルンバ・布団等の具体的な生活用品を想定した収納寸法 / 照明への自主学習と問題提起 / 飾る空間（ディスプレイ棚）への意識 / タレ壁によるすっきり感の追求</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>タレ壁を使ったファミクロの実例展示ですっきり感を訴求。ルンバ基地を考慮したカウンター下設計の展示も有効。白×ブラウン×黒の3色外観モデルが参考展示として機能しやすい。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁サッシ（白外壁面）</td><td>オートムブラウンに決定。「白だったらブラウンでも変じゃない、のきの木目にも合う」「ブラウンにします」と発言</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">外壁サッシ（黒外壁・焼き杉調面）</td><td>黒のまま維持。外壁色と合わせる方向で確定</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ワークカウンター・棚板</td><td>床材（ブラックチェリー）に合わせた木系カラー。「カウンターの色は床材とある程度合わす」</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ワークカウンター収納扉</td><td>白。折れ戸（オレド）採用継続</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">アクセントクロス（洗面台背面）</td><td>「洗面台の後ろにタイル調クロスをつけたら可愛いかも」。上部のみに検討対象を絞る方向。品番はサンプル帳で確認中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">アクセントクロス（主寝室）</td><td>「アクセントクロスをやめようか」という発言あり。やめる方向に気持ちが傾く。次回最終確認予定</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">照明スタイル（子供部屋）</td><td>シーリングライトに変更。「ダウンライトはダサいって言われた（子供に）」</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">照明スタイル（書斎）</td><td>シーリングライトに変更。「手元で操作できるシーリングライトの方が自分には良い」</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">照明スタイル（その他全室）</td><td>ダウンライト計画を継続検討中。妻が「ダウンライトはコーディネートが難しい」と問題提起</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">お風呂メーカー</td><td>リクシル製で確定。「お風呂はもうリクシルのAで行こうと思ってます」</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">洗面台</td><td>タカラスタンダード「鏡なし見積もり」とTOTOの見積もりが未着</td><td class="col-status"><span class="badge badge-confirm">❓ 要確認</span></td></tr>
+            <tr><td class="col-place">トイレ</td><td>TOTOからの見積もりが未着</td><td class="col-status"><span class="badge badge-confirm">❓ 要確認</span></td></tr>
+            <tr><td class="col-place">キッチン</td><td>オフェリア・ステンレスワークトップが有力継続</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">軒（のき）出し寸法</td><td>全面600mm出しで統一。臨地協会の関係で1面のみ500mm</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">ワークカウンター周辺 飾り棚</td><td>1段設置（高さ約100cm、子供の手が届かない位置）。花瓶を置いてお花を飾れるディスプレイ棚</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">トイレ横収納（階段下）</td><td>奥行き30cmの収納を設置。後壁側と天井側に下地補強を入れる</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ファミリークロゼット</td><td>入口位置を変更。ハンガーパイプ：片側2段（短い服用）・片側1段（ワンピース等長物用）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ファミクロ中段棚</td><td>固定棚を高さ800mm（床から）の位置に設置</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ファミクロ仕切り壁</td><td>タレ壁（垂れ壁）を採用。「すっきり感はタレの方がある」</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">シューズクローク棚</td><td>奥行き35cmに決定（現場カット対応）</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">ランドリー下（ルンバ基地）</td><td>カウンター下の棚を10cm上げる</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">LDKその他照明</td><td>ダウンライト計画を継続検討</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+<div class="section-divider">別顧客（初回ヒアリング）</div>
+
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第6回</span>
+        <div>
+          <div class="session-title-text">初回ヒアリング</div>
+          <div class="session-subtitle-text">※初回のため確定事項なし。すべて希望・要望として記録</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>初回からネイビー×ホワイトのサーファーズハウス系カラーコードを明確に言語化できている。床材の流れ方向まで意識する素材・色への高い感度。「書斎は暗め」という空間ごとの色彩コントロールへの意識も初回から現れている。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「海外系・サーファーズハウス系」という強いスタイル軸を持ちつつ、「デッキは掃除が大変だからなし」という実用性との折り合いをつける合理性も持ち合わせる。「機能美」と「外観美」を両立させたいという意識が全発言に一貫している。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>家事動線の集約（最大のこだわり） / 掃除のしやすさが採否判断軸 / フロントオープン食洗機・タッチレス水栓等の機能美 / 「こもれる書斎」への執着 / キャンプ道具等のライフスタイル収納</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>ネイビー×ホワイト系外観の実例展示が直接刺さる。水回りを集約した家事動線の体感展示が共感を生む。フロントオープン食洗機・タッチレス水栓の操作体験展示も有効。</p></div>
+        </div>
+      </div>
+      <div class="note-badge">初回ヒアリング — 以下はすべて「希望」として記録</div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観カラー</td><td>ネイビー×ホワイトを好む発言あり。「グレー×ホワイト」も候補。「海外っぽい、サーファーズハウス系のカラーリング」というイメージ</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">窓枠色</td><td>「白だと可愛いな」という発言あり。「窓ごとに色変えられる」という情報に関心</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">床材の流れ方向</td><td>「フローリングの木の流れ気にしたい、長さの方向に流してほしい」と発言</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">書斎</td><td>「暗めがいい部屋」と希望。こもる感覚・集中できる空間を重視</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">キッチン水栓</td><td>タッチレス水栓（パナソニック「ナビッシュ」）に強い関心。水アカのつきにくさも重視</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">食器洗い機</td><td>フロントオープン型を強く希望。「スライド型は苦手」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観スタイル</td><td>「海外系・サーファーズハウス系」が最も強い憧れ。「タイルっぽいテクスチャの外壁が好き」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">デッキ</td><td>不採用。「掃除のめんどくさがりなのでなるだけしたくない」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">駐車台数</td><td>4台（並列）</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">LDK面積</td><td>20畳以上必須。Lジムソファーを置きたい（「人をダメにするやつがいい」）。リビングは天井を上げたい</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">家事動線</td><td>水回り（洗面・トイレ・お風呂・ランドリー）＋ファミリークロゼットをすべて近接配置。「家事動線が一番のこだわり」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">キッチン</td><td>手元隠し壁（立ち上がり壁）必須。IH。フロントオープン食洗機。タッチレス水栓（ナビッシュ）。冷蔵庫はダイニングテーブル近くに</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">書斎</td><td>3畳程度。扉付きでこもれる部屋。ファミクロから書斎に繋がる「秘密基地動線」を希望</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">シューズクローク</td><td>大きめ。「キャンプ道具が入るように」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">テレビ設置</td><td>壁掛け＋収納背面埋め込み式。「ルンバが通れるようにテレビ台をなくしたい」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+<div class="section-divider">川和ひさん夫妻</div>
+
+  <!-- 第7回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第7回</span>
+        <div>
+          <div class="session-title-text">初回ヒアリング兼モデルハウス見学</div>
+          <div class="session-subtitle-text">※初回のため確定事項なし。すべて希望・要望として記録</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>妻がネイビー×ホワイトを主導し夫の「暗め」好みを即座に却下。「グレー系に白、ネイビー×ホワイト系、ブラウンドア、ブラックの金具」というコーディネートを初回から完全言語化。モデルハウスのダクトレール・ハイドアに強反応を示す。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>サーファーズハウス（カリフォルニアスタイル）というスタイル軸が強固で三角屋根・鎧張り・大窓という構成要素まで言語化できている。体験型の意思決定スタイル（モデルハウスで見て即反応）が初回から発揮される。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>サーファーズハウスという強いキーワード（構成要素まで言語化） / 犬・キャンプ・BBQを前提としたアウトドアライフスタイル設計 / 掃除ラク最優先（カーテンレールなし・凹凸最小） / 「こもれる書斎」（夫の唯一の要望）</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>ラップサイディング×ネイビー系外観の完成形展示が最大の訴求。ダクトレール＋ペンダントライト・ハイドアなどの実物体験で即決を引き出せる。犬が走れる庭・BBQスペースを想起させる外構展示も有効。</p></div>
+        </div>
+      </div>
+      <div class="note-badge">初回ヒアリング — 以下はすべて「希望」として記録</div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観カラー（妻）</td><td>ネイビー×ホワイトを好む。「グレー×ホワイト」も候補。「サーファーズハウス系」のカラーイメージを強く持っている</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">外観カラー（夫）</td><td>暗め（ダークカラー）が好み → 妻に即却下</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">具体的カラーイメージ（妻）</td><td>「グレー系に白、ネイビー×ホワイト系、ブラウンのドア、ブラックの金具・メッキ」というコーディネートを言語化</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">内装カラー（モデルハウス反応）</td><td>白系モデルハウスを見て「もうちょっとダークブラウン系がいい」と妻が発言</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">床材</td><td>チェリー（桜の木）：赤みがあり光を反射してシックな色、を提案。妻が関心を示す</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ダクトレール＋ペンダントライト</td><td>「めっちゃおしゃれ」「さてはおしゃれな匂いがする」と強反応</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">カーテンレール</td><td>「すごくいい！物を置きたくなるのでいらない」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観スタイル（妻）</td><td>サーファーズハウス（カリフォルニアスタイル）が最強の憧れ。三角屋根・鎧張り・大きな窓・ウッドデッキ（メンテが嫌で迷い中）</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">屋根形状</td><td>三角屋根（切妻屋根）を希望。「家っぽい方がいい」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">駐車台数</td><td>3〜4台。大型1台（ランクル）＋普通車</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">庭</td><td>BBQができる広さ、犬が走れる広さ</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">外部収納</td><td>「家の中に入れたくないものをしまいたい。家についている収納庫みたいなイメージ」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">平屋</td><td>夫婦ともに希望。ただし「収納が確保できれば」という条件付き</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">書斎</td><td>個室希望。「自分だけの細い部屋が欲しい」（夫の唯一の要望）</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">LDK面積</td><td>20畳以上。16畳のモデルハウスを「ちょっと狭い」と感じた</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">掃除ラクを最優先</td><td>カーテンレールなし・凹凸最小。「壁の角の隅、棚のレール、枠のある部分」などのホコリ溜まりを嫌う</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">シューズクローク</td><td>大きめ。「キャンプ道具が入るように」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">リビング前の大きな窓</td><td>「窓を開けたら犬が走ってる庭が見える」空間を希望</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第8回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第8回</span>
+        <div>
+          <div class="session-title-text">中盤打ち合わせ</div>
+          <div class="session-subtitle-text">ラップサイディング採用・LDK・キッチン方向・収納計画</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>ラップサイディング（鎧張り）採用がほぼ確定し、ネイビー×ホワイトかグレー×ホワイトの2択に絞られた。「ウッドブラインドかアルミ薄型系」という選択にもすっきりとした素材感への一貫したこだわりが見られる。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「メンテナンス不要40年」という実用性でラップサイディング採用に納得するなど美観だけでなく長期的なコスト合理性で判断できる。リビング向きキッチン・冷蔵庫をダイニング近くに配置するなど家族の生活シーンを具体的に想像した設計への関与が深い。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>ラップサイディングのデザイン性とメンテナンス性の両立 / リビング勾配天井による開放感 / キッチンからリビングが見える配置 / 冷蔵庫をダイニング近くに置く生活動線 / 平屋への強い希求</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>ラップサイディング×ネイビー系の外観実例が最大の訴求。リビング向きキッチンで「家族の顔が見える」設計の体感展示が共感を生む。勾配天井リビングの開放感を体感できるモデルが効果的。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観カラー</td><td>ネイビー×ホワイトまたはグレー×ホワイトの方向性継続</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">外壁材</td><td>ラップサイディング（鎧張り）採用確定方向。40年メンテ不要に納得</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">カーポート柱</td><td>白で行く方向</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ウッドブラインド</td><td>「布カーテンは嫌い、アルミ薄型系かウッドを検討」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">トイレ</td><td>1箇所はタンクレス、もう1箇所はタンクありで計画中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">キッチン（L字型）</td><td>前回「コの字が理想」だったが、パントリーとの組み合わせでL字で代替できると気づき検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">ラップサイディング（鎧張り）</td><td>採用確定方向。ネイビー・グレー系はコーティングが優秀なため40年程度メンテナンス不要と確認</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">スロープ</td><td>キャンプ道具＋バリアフリー用として追加希望</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">LDK面積</td><td>20〜23畳が理想。ヌック廃止</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">リビング天井</td><td>勾配天井（リビングのみ）希望</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">キッチン方向</td><td>リビング向きに確定。キッチンからリビングが見えることが重要</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">冷蔵庫</td><td>ダイニングテーブル近くに置きたい。「ご飯を食べながら絶対冷蔵庫を触るので遠くしたくない」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">冷凍庫別置き</td><td>「森町が遠いので冷凍庫を別で持ちたい」。パントリー内設置で解決できるか検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">借景</td><td>電車（天浜線）を借景として取り込む窓配置案が浮上</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第9回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第9回</span>
+        <div>
+          <div class="session-title-text">終盤打ち合わせ</div>
+          <div class="session-subtitle-text">「真っ白な壁が嫌い」表明・ハイドア・ダクトレール・洗面セミオーダー</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>「真っ白な壁が本当に嫌い」という強い感情軸が顕在化し、ライトグレーベースクロスを希望。お風呂は全面グレー系で統一し棚・鏡もマグネット式でカスタマイズする徹底したすっきり空間を追求。完成宅見学でハイドアとダクトレールを即決した。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>体験型の意思決定スタイルが本格発揮。完成宅見学で「絶対ハイドア！」「それが欲しいんです！」と即決する場面が続出。ライトグレー×木目天井×全面グレーお風呂という落ち着いたモダンスタイルへの方向性が固まってきた。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>白への強い拒否反応（ライトグレーベースへの転換） / 実物体験での即決スタイル / お風呂の徹底したすっきり感（台・鏡なし、全面マグネット） / ハイドア・ダクトレールによる空間演出</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>ライトグレーベースクロス×木目天井の組み合わせ展示が強く刺さる。台なし・鏡なし×全面グレーのお風呂実例が即決を引き出しやすい。ハイドア＋ダクトレールのLDK展示が体験型の意思決定を促進する。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外観カラー</td><td>ネイビー×ホワイト・グレー×ホワイトの方向性継続</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">内壁クロス</td><td>真っ白な壁が嫌いという強い意思表示。「ホワイトが本当に嫌なんですよ」。ライトグレー系ベースクロスを希望</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">勾配天井へのウッド張り</td><td>「天井に木目を張り見せるとかっこいいかも」という案浮上</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">お風呂カラー</td><td>全面グレー系にしたい。3〜5万程度と確認</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">お風呂棚・ミラー</td><td>マグネット式を採用したい。「鏡もなしで自分でマグネットのミラーを選ぶ、棚も全部磁石でつけたい」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">洗面台</td><td>セミオーダー洗面台を希望。予算内（追加費用30万程度）で対応可能と確認</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">タッチレス水栓</td><td>「誤作動問題」はモード切り替えで解消。採用方向で継続</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ハイドア</td><td>「絶対ハイドア！これにしよう」と完成宅見学で即決</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ダクトレール</td><td>「それが欲しいんです！」と即反応</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第10回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第10回</span>
+        <div>
+          <div class="session-title-text">完成宅見学会＋土地・プラン最終詰め</div>
+          <div class="session-subtitle-text">ハイドア即決・回遊動線確定・テレビボードなし採用</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>ネイビー×ホワイト継続で「ネイビーグレーに純白の柱と木目系扉」という具体的なコーディネートイメージが固まってきた。お風呂の台なし・鏡なし・全面マグネット仕様は完成宅見学で「これにしたい！」と即決。間接照明（テレビ背面）にも採用意向が生まれた。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「見せない・隠す（テレビボードなし、背面ニッチ）」「見せたいものを飾る（ダクトレール、ペンダントライト）」という空間演出の二層構造が明確になった。回遊動線（ランドリー→ファミクロ→洗面）が子供の生活シーンを具体的に想像した上で確定した。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>テレビボードなしの徹底したすっきり感 / 回遊動線の実現（子育てシーンのリアルな想像） / トイレ2カ所の必要性（6人家族の実体験から） / 体験型の即決スタイル（完成宅見学が決め手）</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>テレビボードなし×壁掛けTV×背面ニッチの実例展示が「これだ」と思わせやすい。回遊動線（ランドリー→ファミクロ→洗面）の体感ルートをモデルハウスで歩ける展示が効果的。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁カラー</td><td>ネイビー×ホワイト継続。「ネイビーグレーぐらいの感じ、純白の柱と木目系扉（白木目か）」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">カーポート柱</td><td>純白</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">玄関扉</td><td>木目系（白木目）を検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">お風呂（見学宅で反応）</td><td>台なし・鏡なしスタイルを見て「これにしたい！」と強反応。全面マグネット仕様へ</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ハイドア</td><td>「絶対ハイドア！」と即決。平屋でも問題なし確認済み</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ダクトレール＋ペンダントライト</td><td>「それが欲しいんです！」と継続確認</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">間接照明（テレビ背面）</td><td>費用は18万程度。「しますね」という反応から採用意向あり</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">エコラット（カップボード上ライン）</td><td>「かっこいいね」と反応</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">ラップサイディング</td><td>採用確定</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">外水栓＋防水コンセント</td><td>「絶対セットです！」と即反応</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">スロープ（玄関）</td><td>バリアフリー・キャンプ道具用として追加</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">LDK面積</td><td>22〜23畳（ヌック・収納含む）。「思いが叶っている」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">テレビボードなし</td><td>「めっちゃいいわ」と強い好反応</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">回遊動線（ランドリー→ファミクロ→洗面）</td><td>「子供の足を秒速で洗ってほしい」という動機でお風呂をファミクロ横に移動した配置を選択</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">トイレ2カ所</td><td>「6人家族で1個のトイレでやってきたから被るのが分かっている」という強い動機</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">テレビ背面ニッチ</td><td>スイッチ類・配線を隠す凹みとして採用方向</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第11回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第11回</span>
+        <div>
+          <div class="session-title-text">設計詳細打ち合わせ</div>
+          <div class="session-subtitle-text">キッチンカラー・書斎クロス全面黒・昇降式室内干し・ファミクロ変更</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>キッチンカラーで「思っていた青がない」という葛藤が浮上し「オリーブグレー」か「カームウォルナット」の2択で継続検討。書斎クロスは「全面黒」への希求が確固となった。空間ごとにカラーコードを使い分ける意識が高い。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>「洗濯物が目の前に現れるのが嫌」という昇降式室内干し採用の動機が象徴的。美観を損なう生活感を徹底的に隠す設計への執着が続く。機能には妥協せず手動昇降を選ぶコスト感覚と将来への合理的判断も持ち合わせる。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>こだわりの色が見つからない葛藤（キッチンカラー） / 書斎の「暗い・プロっぽい」空間へのこだわり / 昇降式室内干しで生活感を徹底的に隠す / テレビ背面ニッチの配線隠し / ファミクロの動線改善（折れ戸→引き違い）</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>書斎を全面ダークカラーにした実例展示が強い共感を生む。昇降式室内干しの体験展示で「生活感ゼロの室内干し」の魅力を訴求。テレビ背面ニッチの施工例も参考展示として有効。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">キッチン本体カラー</td><td>リシェル（LIXIL上位）に強く惹かれるが差額が大きく再考。「オリーブグレー」か「カームウォルナット（木目系）」が候補。「青い色が欲しかったのに思っていた青がなかった」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">天板（ワークトップ）カラー</td><td>セラミック希望だが白セラミックがノクトにないことが判明。「リテックストップ（ETEX）」「ステンレス」「人造大理石」を検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ベースクロス</td><td>白系で確定。アクセントクロスは1面5000円の差額で対応可能と確認</td><td class="col-status"><span class="badge badge-decided">✅ 決定</span></td></tr>
+            <tr><td class="col-place">書斎クロス</td><td>全面黒系を希望。「初細黒に全部したい」「プロっぽい」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">トイレクロス</td><td>「消臭機能つき」が条件。「黒系・暗め」も希望。BB2647/2649取り寄せ予定</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">キッチン背面（カップボード周辺）</td><td>青系タイル調クロス（サンプル番号：84 or 87番台）を検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">室内干し（昇降式）</td><td>「星姫様」等の手動タイプが有力。電動は将来の故障懸念から手動を希望。「洗濯物が目の前に現れるのが嫌」という強い動機</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">テレビ背面ニッチ</td><td>「スイッチ類や配線を隠せる奥行きが欲しい」。断熱材への影響は5cm程度前に出す方法で対応可能と確認済み</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">ファミクロ扉</td><td>折れ戸→引き違い（スライドタイプ）に変更検討</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ファミクロ内部</td><td>ハンガーパイプ1段のみ＋Tシャツ用可動棚1枚を追加する方向</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 第12回 -->
+  <div class="session-wrap">
+    <div class="session-header" onclick="toggleSession(this)">
+      <div style="display:flex;align-items:flex-start;gap:0;">
+        <span class="session-num">第12回</span>
+        <div>
+          <div class="session-title-text">外観詳細＋内装色決め打ち合わせ</div>
+          <div class="session-subtitle-text">屋根勾配変更・玄関窓・外壁ツートン・床材・クロス詳細検討</div>
+        </div>
+      </div>
+      <div class="session-meta"><span class="session-arrow">▼</span></div>
+    </div>
+    <div class="session-body">
+      <div class="session-summary">
+        <div class="session-summary-title">傾向サマリー</div>
+        <div class="session-summary-grid">
+          <div class="session-summary-item"><h4>色彩の傾向</h4><p>外壁ネイビー系の理想の色が「思っていた色がない」という問題が継続しLIXILショールームでの現物確認が必須の状態。床材は「グレーと相性の良い、濃め・節目立たない」ものを探している。主寝室クロスに「オーラが出るような素材感」を求めるなど細部まで質感へのこだわりが深化している。</p></div>
+          <div class="session-summary-item"><h4>デザイン・スタイルの傾向</h4><p>屋根勾配を1.5寸→3寸に変更検討し「三角が強い方がサーファーズハウスらしい」と外観の完成度を最後まで追求。玄関丸窓→断念→ガラスブロック代替という一連のプロセスに、理想を現実に落とし込む粘り強さが表れている。</p></div>
+          <div class="session-summary-item"><h4>特に重視しているポイント</h4><p>外壁色の理想と現実の乖離（現物確認が意思決定に不可欠） / 屋根勾配3寸による「らしさ」の追求 / 書斎「もっと暗く」・主寝室「オーラが出る素材感」という空間ごとの表情づくり / 玄関演出（丸窓断念後の代替案探し）</p></div>
+          <div class="session-summary-item"><h4>モデルハウス計画への示唆</h4><p>外壁色の現物サンプル確認ができる展示場環境が意思決定の決め手になる。3寸勾配の三角屋根×ラップサイディングの外観実例が最も強い訴求になる。空間ごとに異なるクロスの実例比較展示も有効。</p></div>
+        </div>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🎨</span>色味・カラー</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">外壁カラー</td><td>ネイビー系継続だが「思っていた青がない」「グレーに青みが少し入っている程度」という発言が複数回。理想の色との乖離に悩んでいる。次回LIXILショールームで現物確認予定</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">外壁ツートン</td><td>玄関周辺・書斎部分だけ別素材・別色を入れたい希望浮上。「ネイビーにレンガ（石積み系）が合わせて可愛い」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">ラップサイディング候補色</td><td>「トップグレー（グレー系）」「オリーブグレー」「ブルー系」など。次回LIXILショールームで現物確認予定</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">のき下・デッキ・ポーチ上部</td><td>ウッド（木目）にしたい希望が継続・強化。「柱は白でのき下はウッド」というイメージ。床材確定後に合わせて決める方向</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">床材</td><td>濃いめ・グレー系・節が目立たないものを検討中。「グレーと相性の良い床材を探している」</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">書斎クロス</td><td>「暗くしたい、もっと暗くしたい」という継続的な希望</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+            <tr><td class="col-place">主寝室クロス</td><td>「深めのトーンにしたい」「光が当たった時にオーラが出るような素材感が欲しい」。次回宿題として持ち帰り</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">リビング壁クロス</td><td>「天井が木、床も木だから壁まで変えると激しい」という理由でアクセントクロスなし（白ベース）が有力</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">トイレクロス</td><td>消臭機能つきが条件。BB2647/2649取り寄せ継続</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🏠</span>外装・外観</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">屋根勾配</td><td>現在1.5寸→3寸勾配に変更を検討中。「三角が強い方が可愛い・サーファーズハウスらしい」。金額差なし（3寸まで）</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">玄関窓</td><td>丸窓希望→トリプルガラスの丸窓は国内に存在せず断念。「ワンブロック（小さい四角ガラスブロック風）の窓」で対応可能か確認中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">玄関窓ガラス種類</td><td>「飾り棚の物が焼けるのは嫌」という理由でカスミガラス（型ガラス）が有力</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+            <tr><td class="col-place">洗面室窓</td><td>FIX窓（開閉不可）で確定方向。「開けられなくてもいい（高すぎて開けにくい位置）」</td><td class="col-status"><span class="badge badge-hope">希望</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="category">
+        <div class="category-label"><span class="cat-icon">🛋️</span>内装・インテリア</div>
+        <table>
+          <thead><tr><th>箇所</th><th>やり取り内容</th><th>ステータス</th></tr></thead>
+          <tbody>
+            <tr><td class="col-place">リビング演出</td><td>テレビ背面エリアだけ柱風（白柱）＋天井を上げて表情を出す案を検討中</td><td class="col-status"><span class="badge badge-consider">🔄 検討中</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+
+</div><!-- /main -->
+
+<script>
+function toggleSession(header) {
+  var body = header.parentElement.querySelector('.session-body');
+  header.classList.toggle('open');
+  if (body) body.classList.toggle('open');
+}
+</script>
+</body>
+</html>
